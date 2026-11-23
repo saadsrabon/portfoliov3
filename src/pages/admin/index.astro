@@ -8,6 +8,7 @@ try {
   const session = await auth.api.getSession({ headers: Astro.request.headers });
   if (!session) return Astro.redirect("/admin/login/");
   if (session.user.role !== "admin") { Astro.response.status = 403; available = false; }
+  else if (session.user.mustChangePassword) return Astro.redirect("/admin/change-password/");
   else if (!session.user.twoFactorEnabled) return Astro.redirect("/admin/mfa/");
   else adminEmail = session.user.email;
 } catch { available = false; }

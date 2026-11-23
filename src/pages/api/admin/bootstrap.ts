@@ -1,8 +1,8 @@
 import type { APIRoute } from "astro";
 import { createHash, randomUUID } from "node:crypto";
-import { count, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { account, auditEvents, bootstrapAttempts, bootstrapClaim, posts, user } from "../../../db/schema";
+import { account, auditEvents, bootstrapAttempts, bootstrapClaim, passwordChangeState, posts, session, user } from "../../../db/schema";
 import { getAuth } from "../../../lib/auth";
 import { getDatabase } from "../../../lib/database";
 import { bootstrapConfiguration } from "../../../lib/bootstrap";
@@ -65,24 +65,65 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     const auth = await getAuth();
     const context = await auth.$context;
     const passwordHash = await context.password.hash(input.password);
-    const id = randomUUID();
-    const created = await db.transaction(async (tx) => {
-      // The singleton claim serializes contenders and survives configuration changes.
-      // An aborted transaction rolls it back along with all provisioned rows.
-      const claim = await tx.insert(bootstrapClaim).values({ id: "owner" }).onConflictDoNothing().returning();
-      if (!claim.length) return false;
-      const [valid] = await tx.select({ valid: sql<boolean>`clock_timestamp() < ${config.expiresAt}::timestamptz` }).from(bootstrapClaim).where(eq(bootstrapClaim.id, "owner"));
-      if (!valid.valid) throw new Error("bootstrap expired");
-      const [admins] = await tx.select({ total: count() }).from(user).where(eq(user.role, "admin"));
-      if (admins.total > 0) throw new Error("owner exists");
-      await tx.insert(user).values({ id, email: input.email.toLowerCase(), name: input.name, emailVerified: false, role: "admin" });
-      await tx.insert(account).values({ id: randomUUID(), accountId: id, providerId: "credential", userId: id, password: passwordHash });
+    const outcome = await db.transaction(async (tx) => {
+      // Lock the single admin row so simultaneous recovery attempts cannot race.
+      const admins = await tx.select({ id: user.id }).from(user).where(eq(user.role, "admin")).for("update");
+      if (admins.length > 1) return "unavailable";
+      const recovering = admins.length === 1;
+      const normalizedEmail = input.email.trim().toLowerCase();
+      const [emailOwner] = await tx.select({ id: user.id }).from(user).where(eq(user.email, normalizedEmail)).limit(1);
+      if (emailOwner && (!recovering || emailOwner.id !== admins[0].id)) return "unavailable";
+
+      // A capability gets one claim regardless of whether this request observes
+      // zero or one admin, so concurrent retries cannot turn setup into recovery.
+      const claimId = "owner-capability:" + digest;
+      const claim = await tx.insert(bootstrapClaim).values({ id: claimId }).onConflictDoNothing().returning();
+      if (!claim.length) return "unavailable";
+      const [valid] = await tx.select({ valid: sql<boolean>`clock_timestamp() < ${config.expiresAt}::timestamptz` })
+        .from(bootstrapClaim).where(eq(bootstrapClaim.id, claimId));
+      if (!valid?.valid) throw new Error("bootstrap expired");
+
+      if (recovering) {
+        const ownerId = admins[0].id;
+        const passwordSetAt = new Date();
+        await tx.update(user).set({
+          email: normalizedEmail,
+          name: input.name,
+          emailVerified: false,
+          mustChangePassword: true,
+          updatedAt: new Date(),
+        }).where(eq(user.id, ownerId));
+        const credential = await tx.update(account).set({ password: passwordHash, updatedAt: passwordSetAt })
+          .where(and(eq(account.userId, ownerId), eq(account.providerId, "credential"))).returning({ id: account.id });
+        if (!credential.length) {
+          await tx.insert(account).values({ id: randomUUID(), accountId: ownerId, providerId: "credential", userId: ownerId, password: passwordHash, updatedAt: passwordSetAt });
+        }
+        await tx.insert(passwordChangeState).values({ userId: ownerId, passwordSetAt })
+          .onConflictDoUpdate({ target: passwordChangeState.userId, set: { passwordSetAt } });
+        await tx.delete(session).where(eq(session.userId, ownerId));
+        await tx.insert(auditEvents).values({
+          id: randomUUID(), actorId: ownerId, action: "admin.recovered",
+          entityType: "user", entityId: ownerId, metadata: {},
+        });
+        return "recovered";
+      }
+
+      const id = randomUUID();
+      const passwordSetAt = new Date();
+      await tx.insert(user).values({
+        id, email: normalizedEmail, name: input.name, emailVerified: false,
+        role: "admin", mustChangePassword: true,
+      });
+      await tx.insert(account).values({ id: randomUUID(), accountId: id, providerId: "credential", userId: id, password: passwordHash, updatedAt: passwordSetAt });
+      await tx.insert(passwordChangeState).values({ userId: id, passwordSetAt });
       await tx.insert(auditEvents).values({ id: randomUUID(), actorId: id, action: "admin.provisioned", entityType: "user", entityId: id, metadata: {} });
-      await tx.insert(posts).values(initialDrafts.map((draft) => ({ ...draft, id: randomUUID(), status: "draft" as const, authorId: id, tags: draft.tags, publishedAt: null }))).onConflictDoNothing({ target: posts.slug });
-      return true;
+      await tx.insert(posts).values(initialDrafts.map((draft) => ({
+        ...draft, id: randomUUID(), status: "draft" as const, authorId: id, tags: draft.tags, publishedAt: null,
+      }))).onConflictDoNothing({ target: posts.slug });
+      return "created";
     });
-    if (!created) return Response.json({ error: "First-admin setup is unavailable." }, { status: 410 });
-    return Response.json({ ok: true, message: "Admin provisioned. Sign in and finish authenticator setup." }, { status: 201, headers: { "Cache-Control": "no-store" } });
+    if (outcome === "unavailable") return Response.json({ error: "Setup is unavailable, already used, or the address is in use." }, { status: 410 });
+    return Response.json({ ok: true, message: outcome === "recovered" ? "Owner access updated. Sign in with the temporary password; you must change it before using admin." : "Admin provisioned. Sign in with the temporary password; you must change it before using admin.", recovered: outcome === "recovered" }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "First-admin setup is unavailable. Check configuration and database migration." }, { status: 503 });
   }

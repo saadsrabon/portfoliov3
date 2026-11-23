@@ -8,6 +8,11 @@ import { getDatabase } from "./database";
 export function createAuth(db: unknown, options: { secret: string; baseURL: string; production?: boolean }) {
   return betterAuth({
     appName: "Saad Portfolio",
+    user: {
+      additionalFields: {
+        mustChangePassword: { type: "boolean", required: false, defaultValue: false, input: false },
+      },
+    },
     baseURL: options.baseURL,
     secret: options.secret,
     trustedOrigins: [options.baseURL],
@@ -32,6 +37,7 @@ export function createAuth(db: unknown, options: { secret: string; baseURL: stri
       customRules: {
         "/sign-in/email": { window: 60, max: 5 },
         "/sign-up/email": { window: 3600, max: 1 },
+        "/change-password": { window: 60, max: 5 },
         "/two-factor/verify-totp": { window: 60, max: 5 },
       },
     },

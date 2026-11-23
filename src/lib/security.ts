@@ -41,7 +41,7 @@ export function opaqueRateKey(address: string) {
   return createHmac("sha256", key).update(address || "unknown").digest("hex");
 }
 
-export async function adminSession(request: Request, options: { requireMfa?: boolean } = {}) {
+export async function adminSession(request: Request, options: { requireMfa?: boolean; allowPasswordChange?: boolean } = {}) {
   let session: Awaited<ReturnType<Awaited<ReturnType<typeof getAuth>>["api"]["getSession"]>>;
   try {
     const auth = await getAuth();
@@ -51,6 +51,10 @@ export async function adminSession(request: Request, options: { requireMfa?: boo
   }
   if (!session) return { response: Response.json({ error: "Sign in required." }, { status: 401 }) };
   if (session.user.role !== "admin") return { response: Response.json({ error: "Forbidden." }, { status: 403 }) };
+  if (session.user.mustChangePassword) {
+    if (!options.allowPasswordChange) return { response: Response.json({ error: "Change your password before using the admin.", redirect: "/admin/change-password/" }, { status: 428 }) };
+    return { session };
+  }
   if (options.requireMfa !== false && !session.user.twoFactorEnabled) {
     return { response: Response.json({ error: "Complete authenticator setup before using the admin." }, { status: 428 }) };
   }

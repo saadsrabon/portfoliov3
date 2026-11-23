@@ -12,7 +12,7 @@ export const GET: APIRoute = async ({ cookies }) => {
   try {
     const db = await getDatabase();
     const [admins] = await db.select({ total: count() }).from(user).where(eq(user.role, "admin"));
-    if (admins.total > 0) return Response.json({ error: "Initial admin setup is already complete." }, { status: 410 });
+    if (admins.total > 1) return Response.json({ error: "Owner setup is unavailable." }, { status: 410 });
     const token = newCsrfToken();
     cookies.set(csrfCookieName(), token, { path: "/", sameSite: "strict", httpOnly: true, secure: process.env.NODE_ENV === "production", maxAge: 900 });
     return Response.json({ csrfToken: token }, { headers: { "Cache-Control": "no-store" } });

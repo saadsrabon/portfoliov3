@@ -8,6 +8,7 @@ try {
   const session = await auth.api.getSession({ headers: Astro.request.headers });
   isAdmin = Boolean(session?.user.role === "admin");
   if (!isAdmin) return Astro.redirect("/admin/login/");
+  if (session?.user.mustChangePassword) return Astro.redirect("/admin/change-password/");
   if (session?.user.twoFactorEnabled) return Astro.redirect("/admin/");
 } catch { status = "unavailable"; }
 Astro.response.headers.set("Cache-Control", "private, no-store");

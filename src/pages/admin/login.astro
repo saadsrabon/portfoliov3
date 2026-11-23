@@ -12,7 +12,7 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
       <p class="admin-message" role="status" aria-live="polite"></p>
     </form>
     <p class="admin-footnote">Access is limited to the provisioned admin account. Public sign-up is disabled.</p>
-    <p><a class="text-link" href="/admin/setup/">First-time secure setup</a></p>
+    <p><a class="text-link" href="/admin/setup/">First-time setup or owner recovery</a></p>
   </section>
   <script>
     import { createAuthClient } from "better-auth/client";
@@ -30,7 +30,7 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
       try {
         const result = await authClient.signIn.email({ email: String(values.get("email")), password: String(values.get("password")) });
         if (result.error) throw new Error("Email or password did not match.");
-        window.location.assign("/admin/");
+        window.location.assign(result.data?.user?.mustChangePassword ? "/admin/change-password/" : "/admin/");
       } catch (error) {
         message.textContent = error instanceof Error ? error.message : "Sign-in failed. Try again.";
       } finally { if (button) button.disabled = false; }

@@ -14,8 +14,10 @@ async function openDatabase(): Promise<DatabaseState> {
     const pool = new Pool({ connectionString, max: process.env.VERCEL ? 2 : 5, idleTimeoutMillis: 10_000 });
     const db = drizzlePg(pool, { schema });
     if (process.env.NODE_ENV !== "production" || process.env.DATABASE_AUTO_MIGRATE === "true") {
-      const migration = readFileSync(join(process.cwd(), "drizzle", "0001_initial.sql"), "utf8");
-      await pool.query(migration);
+      for (const file of ["0001_initial.sql", "0002_admin_password_change.sql"]) {
+        const migration = readFileSync(join(process.cwd(), "drizzle", file), "utf8");
+        await pool.query(migration);
+      }
     }
     return { db, close: () => pool.end() };
   }
@@ -31,8 +33,10 @@ async function openDatabase(): Promise<DatabaseState> {
   const client = new PGlite(directory);
   await client.waitReady;
   const db = drizzlePglite(client, { schema }) as unknown as AnyDb;
-  const migration = readFileSync(join(process.cwd(), "drizzle", "0001_initial.sql"), "utf8");
-  await client.exec(migration);
+  for (const file of ["0001_initial.sql", "0002_admin_password_change.sql"]) {
+    const migration = readFileSync(join(process.cwd(), "drizzle", file), "utf8");
+    await client.exec(migration);
+  }
   return { db, close: () => client.close() };
 }
 

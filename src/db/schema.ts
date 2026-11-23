@@ -23,6 +23,7 @@ export const user = pgTable("user", {
   banReason: text("banReason"),
   banExpires: timestamp("banExpires", { withTimezone: true }),
   twoFactorEnabled: boolean("twoFactorEnabled").notNull().default(false),
+  mustChangePassword: boolean("mustChangePassword").notNull().default(false),
   createdAt: now("createdAt"),
   updatedAt: now("updatedAt"),
 }, (table) => [uniqueIndex("one_portfolio_admin").on(table.role).where(sql`${table.role} = 'admin'`)]);
@@ -125,6 +126,11 @@ export const bootstrapAttempts = pgTable("bootstrap_attempts", {
 export const bootstrapClaim = pgTable("bootstrap_claim", {
   id: text("id").primaryKey(),
   createdAt: now("created_at"),
+});
+
+export const passwordChangeState = pgTable("admin_password_change_state", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  passwordSetAt: now("password_set_at"),
 });
 
 export const auditEvents = pgTable("audit_events", {
