@@ -64,6 +64,7 @@ export const concepts = [
 ];
 
 export const projects = [
+  { slug: "algoverse", name: "AlgoVerse", url: "https://algoverse.saadsrabon.com/", group: "Community - algorithms learning", description: "A community learning platform for algorithms and data structures, with 86 guided lessons, visual explanations, pseudocode, practice, cheatsheets, challenges, and progress tracking.", tags: ["Algorithms and data structures", "Interactive learning", "Community"] },
   { slug: "simfree", name: "SimFree", url: "https://simfree.io/en", group: "Travel eSIM", description: "Backend for a global travel eSIM platform covering 200+ countries and 800+ networks. Redis cache windows with tag invalidation and an eight-day idempotency window for Stripe and BTCPay webhooks.", tags: ["NestJS", "Redis", "Stripe", "BTCPay"] },
   { slug: "leadpylot-email-service", name: "LeadPylot email service", group: "CRM · email", description: "IMAP mailbox sync, Gmail OAuth, SMTP delivery, approvals, and inbound-email lead creation. Includes duplicate-import protection and quarantine and replay for failed imports.", tags: ["IMAP", "OAuth", "Redis"] },
   { slug: "visaroles", name: "VisaRoles", group: "Jobs · data", description: "A job platform for 76,000 users. Six NHS job boards feed into a 39-field PostgreSQL record, with Stripe HMAC verification and shared Zod schemas.", tags: ["PostgreSQL", "Zod", "Vitest"] },
@@ -92,6 +93,13 @@ export const conceptProjects = concepts.map((project) => ({
 }));
 
 const caseNarratives = {
+  algoverse: {
+    role: "Product design and engineering",
+    problem: "Algorithm and data-structure ideas can feel abstract when explanations, code examples, and practice live in separate places. Learners need a clear path from first principles to repeated practice.",
+    solution: "Built AlgoVerse as a community learning space that pairs a structured 86-lesson curriculum with visual step-by-step explanations, pseudocode, topic search, practice, cheatsheets, challenges, and progress tracking.",
+    impact: "It gives learners a shared place to study core algorithms, revisit difficult ideas, practise, and see lesson progress—supporting self-paced learning and community knowledge-sharing.",
+    illustrations: [],
+  },
   simfree: {
     role: "Backend engineering",
     problem: "A travel eSIM service has to make plans easy to discover while coordinating multiple providers, payment methods, and asynchronous payment callbacks.",
