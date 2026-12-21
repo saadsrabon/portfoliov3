@@ -39,6 +39,18 @@ In Library, add an item with an author/source, an honest explanation, one of fou
 
 This project now uses Astro's Vercel server adapter, Better Auth, Drizzle, and PostgreSQL. Local development uses an isolated PGlite database under `.local/portfolio-db`; production requires PostgreSQL. Admin actions require the single provisioned admin role and verified TOTP MFA. The admin supports articles, Library resources, feedback status review, and a restricted audit log. Visitor feedback stores only a category and an 8–2,000 character note; it does not request a name, email, or location. Rate-limit keys are HMACed before storage. There is currently no automated feedback deletion: archive changes the review status but retains the record. Set an approved retention period before collecting real submissions.
 
+### Create or recover the admin from the command line
+
+`pnpm admin:seed` creates the single admin account directly in the database, with no setup page or bootstrap secret. Run it from a trusted machine with `ADMIN_EMAIL` set (and `DATABASE_URL` for production; without it the local database is used, so stop `pnpm dev` first). It prompts for the password without echoing it, or reads `ADMIN_PASSWORD` if set. Passwords must be 12 to 128 characters.
+
+```sh
+ADMIN_EMAIL=you@example.com ADMIN_NAME="Your Name" pnpm admin:seed   # create the admin
+ADMIN_EMAIL=you@example.com pnpm admin:seed --reset-password         # forgotten password
+ADMIN_EMAIL=you@example.com pnpm admin:seed --reset-2fa              # lost authenticator
+```
+
+The new admin has full dashboard access once an authenticator is enrolled at `/admin/mfa/`. Running it again with no flags changes nothing. Resets sign out every session and are recorded in the audit log. The site allows one admin, so the script refuses a different email while an admin exists.
+
 ### First production setup
 
 1. Provision a private PostgreSQL database (for example Neon) and connect it to the Vercel project through protected environment variables. Keep the database role limited to this app and enable provider backups.
