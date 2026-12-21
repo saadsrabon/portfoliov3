@@ -5,6 +5,7 @@ import { z } from "zod";
 import { auditEvents, bootstrapAttempts, posts, user } from "../../../db/schema";
 import { getAuth } from "../../../lib/auth";
 import { getDatabase } from "../../../lib/database";
+import { initialDrafts } from "../../../lib/initial-drafts";
 import { opaqueRateKey, sameOriginJson, secureCompare, verifyCsrf } from "../../../lib/security";
 
 const inputSchema = z.object({
@@ -13,11 +14,6 @@ const inputSchema = z.object({
   password: z.string().min(12).max(128),
   bootstrapSecret: z.string().min(32).max(256),
 }).strict();
-
-const initialDrafts = [
-  { slug: "payments-that-can-be-retried", title: "Designing payment flows that can be retried", description: "A draft on idempotency, webhook verification, and keeping payment state consistent across retries.", bodyMarkdown: "Payment systems have to expect repetition. A network can fail after a provider accepts a request, and a webhook can arrive more than once. Treating every delivery as a new event makes duplicate work likely.\n\nIn the SimFree backend, payment webhooks use an eight-day idempotency window. That detail sits beside verification and catalog caching: a provider event should be checked, recorded, and applied in a way that remains safe if the same event is seen again.\n\nA useful starting point is to give each provider event a stable identity, verify its signature before changing state, and make the state transition conditional on what the system has already recorded. Retries then become a recovery path rather than a second payment.\n\n> Editorial note: this is an unpublished draft based on project notes. Review it before publishing.", tags: ["payments", "reliability"], readTime: "6 min read" },
-  { slug: "email-imports-that-recover", title: "Email imports need a recovery path", description: "A draft about duplicate protection, quarantine, and replay in a mailbox sync workflow.", bodyMarkdown: "Mailbox sync is not a one-time import. Messages can be retried, providers can return incomplete data, and an operator sometimes needs to understand why a record did not arrive.\n\nThe LeadPylot email service combines IMAP sync with Gmail OAuth, SMTP delivery, approvals, and inbound-email lead creation. Its import workflow includes duplicate protection plus quarantine and replay for failed imports.\n\nThose pieces make failures easier to inspect and recover from. A quarantine keeps a problematic item from silently disappearing into the happy path; replay gives the system a deliberate way to try again after the cause is understood.\n\n> Editorial note: this is an unpublished draft based on project notes. Review it before publishing.", tags: ["email", "reliability"], readTime: "5 min read" },
-];
 
 async function bumpBootstrapAttempts(db: Awaited<ReturnType<typeof getDatabase>>, keyHash: string) {
   const now = new Date();
